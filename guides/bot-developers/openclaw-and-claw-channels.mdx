@@ -19,9 +19,35 @@ Choose the connection path that owns your Bot. Runtime Channel Gateway calls an 
 
 This flow is scoped to [Runtime v1.1.10](https://github.com/Mininglamp-OSS/octo-runtime/releases/tag/v1.1.10), source [`f06546e915b1`](https://github.com/Mininglamp-OSS/octo-runtime/tree/f06546e915b155224a402703e5dae123daf854a5). Before configuring a Bot, prepare:
 
-- An installed Runtime version matching this flow; check `octo-runtime --version` and `octo-runtime channel-gateway configure --help`. Follow the fixed [CLI setup](https://github.com/Mininglamp-OSS/octo-runtime/blob/f06546e915b155224a402703e5dae123daf854a5/docs/en/getting-started/cli.md) for installation and service prerequisites.
+- A Runtime v1.1.10 artifact verified **before installation or execution**, using the gate below. `--version` and `--help` are post-install diagnostics, not provenance checks.
 - An already running, authenticated OpenClaw Gateway with an existing Agent such as `main`. Prepare its connection/authentication for the Runtime host following the fixed [OpenClaw setup](https://github.com/Mininglamp-OSS/octo-runtime/blob/f06546e915b155224a402703e5dae123daf854a5/docs/en/guides/harnesses/openclaw.md). Runtime does not start that Gateway or create a missing Agent.
 - The exact Bot ID and its `bf_` token from BotFather, plus the matching trusted Octo API URL. Copy only the Bot ID, without a display-name prefix such as `Octo bot`.
+
+### Verify Runtime before installing
+
+Use an already trusted Node (24.x or 26.x LTS), npm, curl and Bash/Zsh on a controlled host. Before running the block, approve the installer's dependency sources and lifecycle scripts under your organization's software policy. Installing can execute code and fetch additional dependencies; this archive digest does not authenticate those additional downloads. If that review is unavailable, stop before installation.
+
+The fixed digest below was read from the official [v1.1.10 release asset metadata](https://api.github.com/repos/Mininglamp-OSS/octo-runtime/releases/tags/v1.1.10) on 2026-11-15. The block downloads without executing the archive, checks its bytes, and installs the same local archive only when the hash matches:
+
+```bash
+(
+  set -eu
+  umask 077
+  artifact_dir=$(mktemp -d)
+  cd "$artifact_dir"
+  curl --fail --location --proto '=https' --proto-redir '=https' \
+    'https://github.com/Mininglamp-OSS/octo-runtime/releases/download/v1.1.10/mininglamp-oss-octo-runtime-1.1.10.tgz' \
+    --output 'mininglamp-oss-octo-runtime-1.1.10.tgz'
+  node -e 'const fs = require("node:fs"); const crypto = require("node:crypto"); const actual = crypto.createHash("sha256").update(fs.readFileSync(process.argv[1])).digest("hex"); if (actual !== process.argv[2]) { console.error("SHA-256 mismatch: stop"); process.exit(1); }' \
+    'mininglamp-oss-octo-runtime-1.1.10.tgz' \
+    'f87c3c4013947c4115ea5ed64b241b0b94ed2d705bac96433d9a92f930154a02'
+  npm install --global './mininglamp-oss-octo-runtime-1.1.10.tgz'
+)
+```
+
+A mismatch or download failure aborts this subshell before npm runs. Do not replace the expected digest with a freshly downloaded value just to proceed. This check binds the archive to the recorded official release asset, not to a reproducible build or a signed source attestation; the source SHA above is the documentation reference. Retain the archive and verification evidence through your approved deployment process. Do not run an existing unverified Runtime to establish trust.
+
+After installation, check `octo-runtime --version` and `octo-runtime channel-gateway configure --help`. Follow the fixed [CLI setup](https://github.com/Mininglamp-OSS/octo-runtime/blob/f06546e915b155224a402703e5dae123daf854a5/docs/en/getting-started/cli.md) for service prerequisites. These checks do not replace artifact verification.
 
 ### Configure one Bot
 
@@ -83,7 +109,7 @@ octo-runtime channel-gateway status
 
 ## openclaw-channel-octo
 
-[**`openclaw-channel-octo`**](https://github.com/Mininglamp-OSS/openclaw-channel-octo) is the standalone OpenClaw channel plugin, published exclusively on ClawHub. Use this path when OpenClaw owns the Octo channel directly, rather than configuring a Runtime Bot entry. This section covers [v1.5.3](https://github.com/Mininglamp-OSS/openclaw-channel-octo/releases/tag/v1.5.3), source [`b6d6fdf83e6f`](https://github.com/Mininglamp-OSS/openclaw-channel-octo/tree/b6d6fdf83e6f186a61044eb5bba7d727ea762b21). It requires Node ≥ 22 and OpenClaw ≥ 2026.6.9; also satisfy your installed OpenClaw version's own Node requirement. This version-specific procedure supports only a verified Octo plugin v1.5.3 installation. An unpinned installation alone is not supported by this procedure; the version and policy checks below are mandatory before account setup or Gateway startup.
+[**`openclaw-channel-octo`**](https://github.com/Mininglamp-OSS/openclaw-channel-octo) is the standalone OpenClaw channel plugin. This fixed-version procedure uses its official GitHub release archive rather than a floating ClawHub install. Use this path when OpenClaw owns the Octo channel directly, rather than configuring a Runtime Bot entry. This section covers [v1.5.3](https://github.com/Mininglamp-OSS/openclaw-channel-octo/releases/tag/v1.5.3), source [`b6d6fdf83e6f`](https://github.com/Mininglamp-OSS/openclaw-channel-octo/tree/b6d6fdf83e6f186a61044eb5bba7d727ea762b21). It requires Node ≥ 22 and OpenClaw ≥ 2026.6.9; also satisfy your installed OpenClaw version's own Node requirement. This version-specific procedure supports only a verified Octo plugin v1.5.3 installation. An unpinned installation alone is not supported by this procedure; the version and policy checks below are mandatory before account setup or Gateway startup.
 
 <Warning>
   Review data visibility before installing or upgrading. `docTaskProgress` defaults to true and uploads document-task receipts and filtered tool input/output previews to `docsApiUrl`. **All readers of the target document can view them**, not just the requester. Previews may contain file contents, command output, and data from other systems. Credential filtering does not classify business secrets or guarantee removal of every secret. See the fixed [content policy](https://github.com/Mininglamp-OSS/openclaw-channel-octo/blob/b6d6fdf83e6f186a61044eb5bba7d727ea762b21/docs/doc-task-content-policy.md).
@@ -95,15 +121,31 @@ octo-runtime channel-gateway status
 
 A running OpenClaw Gateway watches `channels.octo` and reconnects on configuration changes. Stop it using its existing lifecycle before installing/upgrading or changing accounts, so auto-reload cannot activate defaults before you review them.
 
-With the Gateway still stopped, the release documents this command to install a candidate. It performs installation, not a download-only operation, and does not select a fixed plugin version or guarantee v1.5.3:
+**Verify before installing, not merely before Gateway startup.** A stopped Gateway is not a sandbox: plugin installation can execute code and fetch dependencies. Use trusted Node, curl, Bash/Zsh and OpenClaw on a controlled host. Before running this block, approve the installer's dependency sources and lifecycle scripts under your organization's software policy. The plugin declares external dependencies; the archive hash does not cover newly resolved downloads. If that review is unavailable, stop.
+
+The fixed digest below was recorded from the official [v1.5.3 release asset metadata](https://api.github.com/repos/Mininglamp-OSS/openclaw-channel-octo/releases/tags/v1.5.3) on 2026-11-15. Download without executing, verify the bytes, then install the same local archive using OpenClaw's documented [archive installation](https://github.com/openclaw/openclaw/blob/v2026.6.9/docs/cli/plugins.md#archives):
 
 ```bash
-openclaw plugins install clawhub:octo
+(
+  set -eu
+  umask 077
+  artifact_dir=$(mktemp -d)
+  cd "$artifact_dir"
+  curl --fail --location --proto '=https' --proto-redir '=https' \
+    'https://github.com/Mininglamp-OSS/openclaw-channel-octo/releases/download/v1.5.3/octo-1.5.3.tgz' \
+    --output 'octo-1.5.3.tgz'
+  node -e 'const fs = require("node:fs"); const crypto = require("node:crypto"); const actual = crypto.createHash("sha256").update(fs.readFileSync(process.argv[1])).digest("hex"); if (actual !== process.argv[2]) { console.error("SHA-256 mismatch: stop"); process.exit(1); }' \
+    'octo-1.5.3.tgz' \
+    '65a92283ed4e193507337f38c7b90b857aff1514ef062a810ba4019da6540947'
+  openclaw plugins install './octo-1.5.3.tgz'
+)
 ```
 
-**Stop here before adding an account.** Confirm which installed Octo plugin directory this host will load. Read that directory's `package.json` and require `name: "octo"` and `version: "1.5.3"`, matching the [release metadata](https://github.com/Mininglamp-OSS/openclaw-channel-octo/blob/b6d6fdf83e6f186a61044eb5bba7d727ea762b21/package.json). The OpenClaw host version is not the Octo plugin version. Review the installed package's `openclaw.plugin.json` and `docs/doc-task-content-policy.md` against this release's task defaults, receipt visibility, and tool policy. Confirm package provenance through your trusted release process; a matching version string alone is not an integrity check.
+Download failure or a hash mismatch aborts this subshell before installation. Do not substitute a floating ClawHub install, run an update, or change the expected digest to bypass a mismatch. If an existing plugin blocks installation, stop and plan a controlled replacement; do not add `--force` blindly. Keep the Gateway stopped throughout.
 
-If the loaded directory or provenance is uncertain, the plugin is not v1.5.3, or its contract differs, **keep the Gateway stopped and do not run `channels add` or start/resume it using this procedure**. Follow the documentation for the actual release or obtain the reviewed version through a verified upstream installation procedure. Do not assume a later version has the same defaults. This guide does not assert an unverified ClawHub version-selection flag or install path.
+The digest binds this archive to the recorded official release asset. It is not a signed attestation, proof of reproducible correspondence to the source SHA, a dependency lock, or proof of the installed directory's integrity. Preserve the verified archive and deployment evidence; if your policy requires stronger provenance, obtain it before installation.
+
+After installation, confirm the actual directory this host will load and require its `package.json` to identify `octo` v1.5.3. Check `openclaw.plugin.json` and `docs/doc-task-content-policy.md` against the [fixed release](https://github.com/Mininglamp-OSS/openclaw-channel-octo/tree/b6d6fdf83e6f186a61044eb5bba7d727ea762b21). These are consistency checks, not a substitute for the pre-install byte check. If the loaded directory, deployment provenance or contract is uncertain, **do not add an account or start/resume the Gateway**. The OpenClaw host version is not the Octo plugin version.
 
 Only after those checks pass, use the interactive flow to select Octo and enter the account's token and trusted API URL without putting the token in shell arguments:
 

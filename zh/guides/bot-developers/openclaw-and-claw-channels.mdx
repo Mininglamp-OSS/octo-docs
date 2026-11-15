@@ -19,9 +19,35 @@ icon: "robot"
 
 本流程固定为 [Runtime v1.1.10](https://github.com/Mininglamp-OSS/octo-runtime/releases/tag/v1.1.10)， 源码 [`f06546e915b1`](https://github.com/Mininglamp-OSS/octo-runtime/tree/f06546e915b155224a402703e5dae123daf854a5)。 配置 Bot 前准备好：
 
-- 已安装与本流程匹配的 Runtime；检查 `octo-runtime --version` 和 `octo-runtime channel-gateway configure --help`。安装与服务前提见固定版本的 [CLI 指南](https://github.com/Mininglamp-OSS/octo-runtime/blob/f06546e915b155224a402703e5dae123daf854a5/docs/zh-CN/getting-started/cli.md)。
+- **安装或执行之前**通过下述门禁核验的 Runtime v1.1.10 制品。`--version` 和 `--help` 只是安装后诊断，不是来源证明。
 - 已运行、完成认证的 OpenClaw Gateway，以及其中已有的 Agent（例如 `main`）。按固定版本的 [OpenClaw 配置指南](https://github.com/Mininglamp-OSS/octo-runtime/blob/f06546e915b155224a402703e5dae123daf854a5/docs/zh-CN/guides/harnesses/openclaw.md) 为 Runtime 宿主准备连接与认证。Runtime 不会启动该 Gateway，也不会创建缺失的 Agent。
 - BotFather 给出的准确 Bot ID、对应 `bf_` token，以及匹配的可信 Octo API URL。 只复制 Bot ID，不要包含 `Octo bot` 等显示名称前缀。
+
+### 安装前核验 Runtime
+
+在受控宿主上使用已信任的 Node（24.x 或 26.x LTS）、npm、curl 和 Bash/Zsh。执行代码块前，先按组织软件策略批准安装器的依赖来源及生命周期脚本。安装可能执行代码并下载额外依赖；归档摘要不能认证这些额外下载。无法完成该审核时，停止安装。
+
+下列固定摘要于 2026-11-15 读取自官方 [v1.1.10 发行资产元数据](https://api.github.com/repos/Mininglamp-OSS/octo-runtime/releases/tags/v1.1.10)。代码先只下载而不执行归档，校验其字节，仅在摘要匹配时安装同一本地归档：
+
+```bash
+(
+  set -eu
+  umask 077
+  artifact_dir=$(mktemp -d)
+  cd "$artifact_dir"
+  curl --fail --location --proto '=https' --proto-redir '=https' \
+    'https://github.com/Mininglamp-OSS/octo-runtime/releases/download/v1.1.10/mininglamp-oss-octo-runtime-1.1.10.tgz' \
+    --output 'mininglamp-oss-octo-runtime-1.1.10.tgz'
+  node -e 'const fs = require("node:fs"); const crypto = require("node:crypto"); const actual = crypto.createHash("sha256").update(fs.readFileSync(process.argv[1])).digest("hex"); if (actual !== process.argv[2]) { console.error("SHA-256 mismatch: stop"); process.exit(1); }' \
+    'mininglamp-oss-octo-runtime-1.1.10.tgz' \
+    'f87c3c4013947c4115ea5ed64b241b0b94ed2d705bac96433d9a92f930154a02'
+  npm install --global './mininglamp-oss-octo-runtime-1.1.10.tgz'
+)
+```
+
+下载失败或摘要不符会在 npm 运行前终止该子 shell。不要为了继续操作而把预期摘要改成刚下载得到的值。该校验把归档绑定到已记录的官方发行资产，不证明可重现构建或带签名的源码证明；上方源码 SHA 是文档参考。按批准的部署流程保留归档和核验记录。不要通过运行尚未验证的已有 Runtime 来建立信任。
+
+安装后检查 `octo-runtime --version` 和 `octo-runtime channel-gateway configure --help`，服务前提见固定版本 [CLI 指南](https://github.com/Mininglamp-OSS/octo-runtime/blob/f06546e915b155224a402703e5dae123daf854a5/docs/zh-CN/getting-started/cli.md)。这些检查不能替代制品核验。
 
 ### 配置单个 Bot
 
@@ -83,7 +109,7 @@ octo-runtime channel-gateway status
 
 ## openclaw-channel-octo
 
-[**`openclaw-channel-octo`**](https://github.com/Mininglamp-OSS/openclaw-channel-octo) 是 独立 OpenClaw 频道插件，仅在 ClawHub 发布。OpenClaw 直接管理 Octo 频道时使用此路径， 而不是配置 Runtime Bot 条目。 本节对应 [v1.5.3](https://github.com/Mininglamp-OSS/openclaw-channel-octo/releases/tag/v1.5.3)， 源码 [`b6d6fdf83e6f`](https://github.com/Mininglamp-OSS/openclaw-channel-octo/tree/b6d6fdf83e6f186a61044eb5bba7d727ea762b21)。 需要 Node ≥ 22 和 OpenClaw ≥ 2026.6.9；还须满足所装 OpenClaw 版本自身的 Node 要求。 本版本限定流程只适用于已核验的 Octo 插件 v1.5.3 安装。仅完成未锁版本的安装不属于本流程支持的状态；账号配置和 Gateway 启动前，必须通过下述版本与策略检查。
+[**`openclaw-channel-octo`**](https://github.com/Mininglamp-OSS/openclaw-channel-octo) 是独立 OpenClaw 频道插件。本固定版本流程使用官方 GitHub 发行归档，不使用浮动 ClawHub 安装。OpenClaw 直接管理 Octo 频道时使用此路径， 而不是配置 Runtime Bot 条目。 本节对应 [v1.5.3](https://github.com/Mininglamp-OSS/openclaw-channel-octo/releases/tag/v1.5.3)， 源码 [`b6d6fdf83e6f`](https://github.com/Mininglamp-OSS/openclaw-channel-octo/tree/b6d6fdf83e6f186a61044eb5bba7d727ea762b21)。 需要 Node ≥ 22 和 OpenClaw ≥ 2026.6.9；还须满足所装 OpenClaw 版本自身的 Node 要求。 本版本限定流程只适用于已核验的 Octo 插件 v1.5.3 安装。仅完成未锁版本的安装不属于本流程支持的状态；账号配置和 Gateway 启动前，必须通过下述版本与策略检查。
 
 <Warning>
   安装或升级前先检查数据可见范围。`docTaskProgress` 默认开启，会向 `docsApiUrl` 上传文档任务回执及经过过滤的工具输入输出预览。**目标文档的全部读者都能查看**，不只是请求者。 预览可能包含文件正文、命令输出及其他系统的数据。凭据过滤不识别业务机密， 也不保证移除所有秘密。参见固定版本的 [内容政策](https://github.com/Mininglamp-OSS/openclaw-channel-octo/blob/b6d6fdf83e6f186a61044eb5bba7d727ea762b21/docs/doc-task-content-policy.md)。
@@ -95,15 +121,31 @@ octo-runtime channel-gateway status
 
 运行中的 OpenClaw Gateway 会监听 `channels.octo`，配置变化时重新连接。 安装、升级或修改账号前，先按原有生命周期停止 Gateway，避免自动重载在审核前启用默认设置。
 
-保持 Gateway 停机，发行版提供下列命令安装候选版本。它会执行安装，不是仅下载；它不选择固定插件版本，不能保证取得 v1.5.3：
+**必须在安装前核验，而不只是 Gateway 启动前核验。** 停止 Gateway 不等于沙箱隔离：插件安装可以执行代码并下载依赖。在受控宿主上使用已信任的 Node、curl、Bash/Zsh 和 OpenClaw。执行代码块前，先按组织软件策略批准安装器的依赖来源及生命周期脚本。插件声明了外部依赖；归档摘要不覆盖新解析下载的依赖。无法完成该审核时停止。
+
+下列固定摘要于 2026-11-15 记录自官方 [v1.5.3 发行资产元数据](https://api.github.com/repos/Mininglamp-OSS/openclaw-channel-octo/releases/tags/v1.5.3)。先只下载而不执行，核验字节，再按 OpenClaw 文档支持的 [本地归档安装](https://github.com/openclaw/openclaw/blob/v2026.6.9/docs/cli/plugins.md#archives) 安装同一文件：
 
 ```bash
-openclaw plugins install clawhub:octo
+(
+  set -eu
+  umask 077
+  artifact_dir=$(mktemp -d)
+  cd "$artifact_dir"
+  curl --fail --location --proto '=https' --proto-redir '=https' \
+    'https://github.com/Mininglamp-OSS/openclaw-channel-octo/releases/download/v1.5.3/octo-1.5.3.tgz' \
+    --output 'octo-1.5.3.tgz'
+  node -e 'const fs = require("node:fs"); const crypto = require("node:crypto"); const actual = crypto.createHash("sha256").update(fs.readFileSync(process.argv[1])).digest("hex"); if (actual !== process.argv[2]) { console.error("SHA-256 mismatch: stop"); process.exit(1); }' \
+    'octo-1.5.3.tgz' \
+    '65a92283ed4e193507337f38c7b90b857aff1514ef062a810ba4019da6540947'
+  openclaw plugins install './octo-1.5.3.tgz'
+)
 ```
 
-**先停在这里，不要添加账号。** 确认该宿主实际会加载的 Octo 插件目录，读取其中的 `package.json`，要求 `name: "octo"` 且 `version: "1.5.3"`，与 [发行元数据](https://github.com/Mininglamp-OSS/openclaw-channel-octo/blob/b6d6fdf83e6f186a61044eb5bba7d727ea762b21/package.json) 一致。OpenClaw 宿主版本不是 Octo 插件版本。对照该发行版的任务默认值、回执可见范围及工具策略，审核安装包内的 `openclaw.plugin.json` 和 `docs/doc-task-content-policy.md`。通过可信发行流程确认包来源；版本字符串相同本身不构成完整性校验。
+下载失败或摘要不符会在安装前终止该子 shell。不要改用浮动 ClawHub 安装、运行更新，或更改预期摘要来绕过失败。已有插件阻止安装时，停止并规划受控替换，不要盲目加上 `--force`。全程保持 Gateway 停机。
 
-若实际加载目录或来源不明确、插件不是 v1.5.3，或契约不同，**保持 Gateway 停机，不要按本流程执行 `channels add` 或启动/恢复 Gateway**。改用实际发行版的文档，或通过已核实的上游安装流程取得本文审核的版本。不要假设后续版本的默认行为相同。本指南不声称存在未经核实的 ClawHub 版本选择参数或安装目录。
+摘要把该归档绑定到已记录的官方发行资产，不是签名证明、与源码 SHA 可重现对应的证明、依赖锁，也不证明安装目录的完整性。保留已验证归档和部署记录；组织策略需要更强来源证明时，应在安装前取得。
+
+安装后确认宿主实际会加载的目录，要求其 `package.json` 标识为 `octo` v1.5.3。对照 [固定发行版](https://github.com/Mininglamp-OSS/openclaw-channel-octo/tree/b6d6fdf83e6f186a61044eb5bba7d727ea762b21) 核查 `openclaw.plugin.json` 和 `docs/doc-task-content-policy.md`。这些是一致性检查，不能替代安装前的字节校验。实际加载目录、部署来源或契约不明确时，**不要添加账号或启动/恢复 Gateway**。OpenClaw 宿主版本不是 Octo 插件版本。
 
 只有上述检查通过后，才使用交互流程选择 Octo，输入账号 token 和可信 API URL，避免把 token 放入 shell 参数：
 
